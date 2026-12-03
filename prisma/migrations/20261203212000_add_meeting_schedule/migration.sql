@@ -1,0 +1,2 @@
+ALTER TABLE "Meeting"
+ADD COLUMN "scheduledAt" TIMESTAMP(3);

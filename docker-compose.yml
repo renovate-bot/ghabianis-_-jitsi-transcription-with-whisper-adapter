@@ -33,7 +33,9 @@ services:
       - jitsi-web-storage:/storage
       - ./adapter/config.js:/config/custom-config.js:ro
       - ./adapter/interface_config.js:/config/custom-interface_config.js:ro
+      - ./adapter/title.html:/usr/share/jitsi-meet/title.html:ro
       - ./stahl.png:/usr/share/jitsi-meet/images/stahl.png:ro
+      - ./adapter/stahl-favicon.svg:/usr/share/jitsi-meet/images/stahl-favicon.svg:ro
     depends_on:
       - prosody
       - jicofo
@@ -170,8 +172,10 @@ services:
       REDIS_URL: redis://redis:6379
       JITSI_DOMAIN: ${JITSI_DOMAIN:-localhost}
       JITSI_MEETING_URL: ${JITSI_MEETING_URL:-https://localhost:8000}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3000}
       JITSI_JWT_APP_ID: ${JITSI_JWT_APP_ID:?Set JITSI_JWT_APP_ID in .env}
       JITSI_JWT_APP_SECRET: ${JITSI_JWT_APP_SECRET:?Set JITSI_JWT_APP_SECRET in .env}
+      JITSI_JWT_TTL_SECONDS: ${JITSI_JWT_TTL_SECONDS:-86400}
       TRANSCRIPTION_WEBHOOK_SECRET: ${TRANSCRIPTION_WEBHOOK_SECRET:?Set TRANSCRIPTION_WEBHOOK_SECRET in .env}
     depends_on:
       postgres:

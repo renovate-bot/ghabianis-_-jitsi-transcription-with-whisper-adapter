@@ -3,6 +3,13 @@ config.transcription = {
     // ...
 };
 
+// Transcription is processed by the Jitsi Videobridge exporter. Keep media
+// routed through JVB in two-person meetings so the transcriber can receive it.
+config.p2p = {
+    ...config.p2p,
+    enabled: false
+};
+
 // Use the Stahl logo for the in-meeting watermark.
 config.defaultLogoUrl = 'images/stahl.png';
 

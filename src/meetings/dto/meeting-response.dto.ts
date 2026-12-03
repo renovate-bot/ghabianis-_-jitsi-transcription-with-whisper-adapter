@@ -7,8 +7,14 @@ export class MeetingResponseDto {
   @ApiProperty({ example: 'meeting-a5d3d10b' })
   roomName!: string;
 
-  @ApiProperty({ example: 'https://meet.example.com/meeting-a5d3d10b' })
+  @ApiProperty({ example: 'http://localhost:3000/meetings/meeting-id/join?tenantId=tenant-123', description: 'Persistent NestJS join page URL; refreshes issue a fresh Jitsi token.' })
   meetingUrl!: string;
+
+  @ApiProperty({ example: 'http://localhost:3000/meetings/meeting-id/join?tenantId=tenant-123' })
+  persistentMeetingUrl!: string;
+
+  @ApiProperty({ example: 'https://meet.example.com/meeting-a5d3d10b?jwt=...' })
+  directMeetingUrl!: string;
 
   @ApiProperty({ example: 'meet.example.com' })
   domain!: string;
@@ -21,6 +27,9 @@ export class MeetingResponseDto {
 
   @ApiProperty({ example: true })
   transcriptionEnabled!: boolean;
+
+  @ApiProperty({ example: '2026-12-10T13:30:00.000Z', nullable: true })
+  scheduledAt!: string | null;
 
   @ApiProperty({ example: 'created', enum: ['created', 'active', 'ended'] })
   status!: string;

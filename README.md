@@ -89,8 +89,26 @@ process check. Interactive API documentation is available at
 includes request/response examples and a **Try it out** form for each route.
 The meeting endpoints are:
 
-- `POST /meetings` with `{ "title", "userId", "tenantId", "config?" }` creates
-  a room and returns a signed Jitsi JWT.
+- `POST /meetings` with `{ "title", "userId", "tenantId", "scheduledAt?", "config?" }` creates
+  a room and saves a stable NestJS join-page URL in the database. `meetingUrl`
+  and `persistentMeetingUrl` both contain that URL. Opening it loads Jitsi in a
+  fullscreen page and mints a fresh Jitsi JWT each time, so reloading the page
+  renews the token without changing the meeting link. `directMeetingUrl` is a
+  tokenized Jitsi URL for clients that integrate Jitsi directly. `GET /meetings`
+  and `GET /meetings/:meetingId` return the persisted join-page URL.
+  `scheduledAt` is optional and must be ISO 8601 with a
+  timezone, for example `2026-12-10T14:30:00+01:00`.
+- The join-page URL is served by NestJS at `GET /meetings/:meetingId/join` with
+  `tenantId` in the query string. Set `API_PUBLIC_URL` to the URL browsers use
+  to reach the NestJS API; it defaults to `http://localhost:3000`.
+- `POST /meetings/:meetingId/join-token` with an `x-tenant-id` header and
+  `{ "userId" }` issues a fresh join URL for an existing room. Use this after
+  the URL's JWT expires; tokens last 24 hours by default and can be configured
+  with `JITSI_JWT_TTL_SECONDS`.
+- `PATCH /meetings/:meetingId` with an `x-tenant-id` header updates `title`,
+  `scheduledAt`, and/or `config`. Send `scheduledAt: null` to clear its schedule.
+- `DELETE /meetings/:meetingId` with an `x-tenant-id` header deletes the meeting
+  and its stored transcript segments and webhook events.
 - `GET /meetings` and `GET /meetings/:meetingId` require an `x-tenant-id`
   header and only return records for that tenant.
 - `GET /meetings/:meetingId/transcript` returns the saved final transcript

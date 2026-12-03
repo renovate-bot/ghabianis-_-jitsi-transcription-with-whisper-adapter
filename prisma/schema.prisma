@@ -22,18 +22,20 @@ model Tenant {
 }
 
 model Meeting {
-  id        String        @id @default(cuid())
-  tenantId  String
-  roomName  String        @unique
-  title     String
-  createdBy String
-  config    Json          @default("{}")
-  status    MeetingStatus @default(CREATED)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  segments  TranscriptSegment[]
-  events    WebhookEvent[]
+  id          String        @id @default(cuid())
+  tenantId    String
+  roomName    String        @unique
+  title       String
+  meetingUrl  String?
+  scheduledAt DateTime?
+  createdBy   String
+  config      Json          @default("{}")
+  status      MeetingStatus @default(CREATED)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  segments    TranscriptSegment[]
+  events      WebhookEvent[]
 
   @@index([tenantId, createdAt])
   @@index([tenantId, status])
