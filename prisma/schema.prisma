@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MeetingStatus {
+  CREATED
+  ACTIVE
+  ENDED
+}
+
+model Tenant {
+  id        String    @id
+  name      String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  meetings  Meeting[]
+}
+
+model Meeting {
+  id        String        @id @default(cuid())
+  tenantId  String
+  roomName  String        @unique
+  title     String
+  createdBy String
+  config    Json          @default("{}")
+  status    MeetingStatus @default(CREATED)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  segments  TranscriptSegment[]
+  events    WebhookEvent[]
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, status])
+}
+
+model TranscriptSegment {
+  id        String   @id @default(cuid())
+  eventId   String   @unique
+  meetingId String
+  text      String   @db.Text
+  start     Float?
+  end       Float?
+  speaker   String?
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+  meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId, createdAt])
+}
+
+model WebhookEvent {
+  eventId    String   @id
+  meetingId  String
+  payload    Json
+  receivedAt DateTime @default(now())
+  meeting    Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId, receivedAt])
+}

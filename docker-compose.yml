@@ -1,0 +1,219 @@
+# docker-compose.override.yml (merged with official docker-compose.yml)
+services:
+  web:
+    image: ghcr.io/jitsi/web:${JITSI_IMAGE_VERSION:-stable-11509-1}
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8001}:8000"
+      - "${HTTPS_PORT:-8000}:8443"
+    environment:
+      PUBLIC_URL: ${JITSI_MEETING_URL:-https://localhost:8000}
+      ENABLE_AUTH: "1"
+      ENABLE_GUESTS: "0"
+      ENABLE_TRANSCRIPTIONS: "1"
+      # Show Jitsi's end-of-call page instead of redirecting to the welcome page.
+      ENABLE_CLOSE_PAGE: "1"
+      AUTH_TYPE: jwt
+      JWT_APP_ID: ${JITSI_JWT_APP_ID:?Set JITSI_JWT_APP_ID in .env}
+      JWT_APP_SECRET: ${JITSI_JWT_APP_SECRET:?Set JITSI_JWT_APP_SECRET in .env}
+      JWT_ACCEPTED_ISSUERS: ${JITSI_JWT_APP_ID:?Set JITSI_JWT_APP_ID in .env}
+      JWT_ACCEPTED_AUDIENCES: jitsi
+      # This is a single-domain local Jitsi deployment. The JWT `sub` is the
+      # browser hostname (localhost), while the XMPP MUC is muc.meet.jitsi.
+      # Domain verification would incorrectly map the room to localhost.meet.jitsi.
+      JWT_ENABLE_DOMAIN_VERIFICATION: "false"
+      XMPP_SERVER: prosody
+      XMPP_BOSH_URL_BASE: http://prosody:5280
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+    volumes:
+      - jitsi-web-config:/config
+      - jitsi-web-storage:/storage
+      - ./adapter/config.js:/config/custom-config.js:ro
+      - ./adapter/interface_config.js:/config/custom-interface_config.js:ro
+      - ./stahl.png:/usr/share/jitsi-meet/images/stahl.png:ro
+    depends_on:
+      - prosody
+      - jicofo
+      - jvb
+    networks:
+      meet.jitsi:
+
+  prosody:
+    image: ghcr.io/jitsi/prosody:${JITSI_IMAGE_VERSION:-stable-11509-1}
+    restart: unless-stopped
+    expose:
+      - "5222"
+      - "5347"
+      - "5280"
+    environment:
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      XMPP_SERVER: prosody
+      ENABLE_AUTH: "1"
+      ENABLE_GUESTS: "0"
+      AUTH_TYPE: jwt
+      JWT_APP_ID: ${JITSI_JWT_APP_ID:?Set JITSI_JWT_APP_ID in .env}
+      JWT_APP_SECRET: ${JITSI_JWT_APP_SECRET:?Set JITSI_JWT_APP_SECRET in .env}
+      JWT_ACCEPTED_ISSUERS: ${JITSI_JWT_APP_ID:?Set JITSI_JWT_APP_ID in .env}
+      JWT_ACCEPTED_AUDIENCES: jitsi
+      JWT_ENABLE_DOMAIN_VERIFICATION: "false"
+      JICOFO_AUTH_USER: focus
+      JICOFO_AUTH_PASSWORD: ${JICOFO_AUTH_PASSWORD:?Set JICOFO_AUTH_PASSWORD in .env}
+      JVB_AUTH_USER: jvb
+      JVB_AUTH_PASSWORD: ${JVB_AUTH_PASSWORD:?Set JVB_AUTH_PASSWORD in .env}
+      ENABLE_TRANSCRIPTIONS: "1"
+      XMPP_MUC_MODULES: force_async_transcription
+    volumes:
+      - jitsi-prosody-config:/config
+      - jitsi-prosody-data:/var/lib/prosody
+      - ./adapter/mod_force_async_transcription.lua:/prosody-plugins-custom/mod_force_async_transcription.lua:ro
+    networks:
+      meet.jitsi:
+
+  jicofo:
+    image: ghcr.io/jitsi/jicofo:${JITSI_IMAGE_VERSION:-stable-11509-1}
+    restart: unless-stopped
+    environment:
+      XMPP_SERVER: prosody
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      AUTH_TYPE: jwt
+      ENABLE_AUTH: "1"
+      ENABLE_TRANSCRIPTIONS: "1"
+      JICOFO_AUTH_USER: focus
+      JICOFO_AUTH_PASSWORD: ${JICOFO_AUTH_PASSWORD:?Set JICOFO_AUTH_PASSWORD in .env}
+      JVB_BREWERY_MUC: jvbbrewery
+      JVB_AUTH_USER: jvb
+      JVB_AUTH_PASSWORD: ${JVB_AUTH_PASSWORD:?Set JVB_AUTH_PASSWORD in .env}
+      WHISPER_ADAPTER_SECRET: ${WHISPER_ADAPTER_SECRET:?Set WHISPER_ADAPTER_SECRET in .env}
+      # Keep a solo local meeting alive after its bridge transcription connect stops.
+      JICOFO_CONF_SINGLE_PARTICIPANT_TIMEOUT: "10 minutes"
+    volumes:
+      - jitsi-jicofo-config:/config
+      - ./adapter/jicofo.conf:/config/custom-jicofo.conf:ro
+    depends_on:
+      - prosody
+    networks:
+      meet.jitsi:
+
+  jvb:
+    image: ghcr.io/jitsi/jvb:${JITSI_IMAGE_VERSION:-stable-11509-1}
+    restart: unless-stopped
+    ports:
+      - "${JVB_PORT:-10000}:${JVB_PORT:-10000}/udp"
+    environment:
+      XMPP_SERVER: prosody
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      JVB_AUTH_USER: jvb
+      JVB_AUTH_PASSWORD: ${JVB_AUTH_PASSWORD:?Set JVB_AUTH_PASSWORD in .env}
+      JVB_BREWERY_MUC: jvbbrewery
+      JVB_PORT: ${JVB_PORT:-10000}
+      JVB_ADVERTISE_IPS: ${JVB_ADVERTISE_IPS:-127.0.0.1}
+    volumes:
+      - jitsi-jvb-config:/config
+    depends_on:
+      - prosody
+    networks:
+      meet.jitsi:
+
+  opus-transcriber-proxy:
+    image: jitsi/opus-transcriber-proxy:latest
+    environment:
+      PROVIDERS_PRIORITY: openai_custom
+      ENABLE_OPENAI_CUSTOM_PROVIDER: 'true'
+      OPENAI_CUSTOM_REQUIRE_WSS: "false"
+      USE_DISPATCHER: "true"
+      DISPATCHER_WS_URL: ws://whisper-adapter:9000/dispatcher
+      DISPATCHER_HEADERS: >-
+        {"Authorization":"Bearer ${TRANSCRIPTION_WEBHOOK_SECRET:?Set TRANSCRIPTION_WEBHOOK_SECRET in .env}"}
+      OPUS_BACKEND: wasm
+      PORT: 8080
+    networks:
+      meet.jitsi:
+    restart: unless-stopped
+
+  whisper-adapter:
+    build:
+      context: ./adapter
+      dockerfile: Dockerfile
+    environment:
+      WHISPER_MODEL: base
+      WHISPER_DEVICE: cpu
+      WHISPER_COMPUTE_TYPE: int8
+      WHISPER_MODEL_DIR: /models
+      MAX_AUDIO_SECONDS: 600
+      ADAPTER_SECRET: ${WHISPER_ADAPTER_SECRET:?Set WHISPER_ADAPTER_SECRET in .env}
+      TRANSCRIPTION_WEBHOOK_URL: http://backend:3000/transcription/webhooks/transcription
+      TRANSCRIPTION_WEBHOOK_SECRET: ${TRANSCRIPTION_WEBHOOK_SECRET:?Set TRANSCRIPTION_WEBHOOK_SECRET in .env}
+    volumes:
+      - whisper-models:/models
+    networks:
+      meet.jitsi:
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./
+    command: ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/jitsi_platform
+      REDIS_URL: redis://redis:6379
+      JITSI_DOMAIN: ${JITSI_DOMAIN:-localhost}
+      JITSI_MEETING_URL: ${JITSI_MEETING_URL:-https://localhost:8000}
+      JITSI_JWT_APP_ID: ${JITSI_JWT_APP_ID:?Set JITSI_JWT_APP_ID in .env}
+      JITSI_JWT_APP_SECRET: ${JITSI_JWT_APP_SECRET:?Set JITSI_JWT_APP_SECRET in .env}
+      TRANSCRIPTION_WEBHOOK_SECRET: ${TRANSCRIPTION_WEBHOOK_SECRET:?Set TRANSCRIPTION_WEBHOOK_SECRET in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    networks:
+      meet.jitsi:
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: jitsi_platform
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d jitsi_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      meet.jitsi:
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redisdata:/data
+    networks:
+      meet.jitsi:
+
+volumes:
+  pgdata:
+  redisdata:
+  whisper-models:
+  jitsi-web-config:
+  jitsi-web-storage:
+  jitsi-prosody-config:
+  jitsi-prosody-data:
+  jitsi-jicofo-config:
+  jitsi-jvb-config:
+
+networks:
+  meet.jitsi:
